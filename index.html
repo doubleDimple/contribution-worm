@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Contribution Worm</title>
+  <style>
+    body {
+      background-color: #0f2027;
+      color: white;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      padding: 20px;
+    }
+    canvas {
+      background: #000;
+      box-shadow: 0 0 15px #00ffcc;
+      border-radius: 10px;
+    }
+    h1 {
+      color: #00ffcc;
+      text-shadow: 0 0 10px #00ffcc;
+    }
+  </style>
+</head>
+<body>
+  <h1>🐛 My GitHub Contribution Worm</h1>
+  <canvas id="wormCanvas" width="800" height="160"></canvas>
+
+  <script>
+    const username = "doubleDimple"; // 修改为你的 GitHub 用户名
+    const canvas = document.getElementById("wormCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let cells = [];
+    let worm = { x: 0, y: 0, dir: 1, path: [] };
+
+    async function fetchContributions() {
+      const res = await fetch(`https://github.com/users/${username}/contributions`);
+      const text = await res.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(text, "text/html");
+      const rects = doc.querySelectorAll("rect.ContributionCalendar-day");
+      cells = [];
+      rects.forEach(r => {
+        const col = parseInt(r.getAttribute("x")) / 12;
+        const row = parseInt(r.getAttribute("y")) / 12;
+        const color = r.getAttribute("fill");
+        cells.push({ col, row, color });
+      });
+      draw();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      cells.forEach(c => {
+        ctx.fillStyle = c.color;
+        ctx.fillRect(c.col * 12, c.row * 12, 10, 10);
+      });
+      // 画虫子
+      ctx.fillStyle = "#ff0";
+      ctx.beginPath();
+      ctx.arc(worm.x, worm.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function moveWorm() {
+      if (!cells.length) return;
+      if (!worm.path.length) {
+        const target = cells[Math.floor(Math.random() * cells.length)];
+        worm.path.push({ x: target.col * 12 + 5, y: target.row * 12 + 5 });
+      }
+      const target = worm.path[0];
+      const dx = target.x - worm.x;
+      const dy = target.y - worm.y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < 1) {
+        worm.path.shift();
+      } else {
+        worm.x += dx / dist;
+        worm.y += dy / dist;
+      }
+      draw();
+    }
+
+    (async () => {
+      await fetchContributions();
+      const startCell = cells[Math.floor(Math.random() * cells.length)];
+      worm.x = startCell.col * 12 + 5;
+      worm.y = startCell.row * 12 + 5;
+      setInterval(moveWorm, 20);
+      setInterval(fetchContributions, 1000 * 60 * 60); // 每小时刷新一次贡献数据
+    })();
+  </script>
+</body>
+</html>
